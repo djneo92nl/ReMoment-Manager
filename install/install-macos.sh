@@ -5,7 +5,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+MANAGER_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="$(cd "$MANAGER_DIR/.." && pwd)"
 COMPOSE_FILE="docker-compose.prod.yml"
 COMPOSE_PROJECT="remoment"
 HOME_DIR="${HOME:-}/.remoment-manager"
@@ -21,7 +22,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<USAGE
 Usage: bash $0 [options]
-  --project-dir DIR      the ReMoment checkout (default: $PROJECT_DIR)
+  --project-dir DIR      the ReMoment server checkout the manager controls (default: $PROJECT_DIR, the folder above this repo)
   --compose-file FILE    default: $COMPOSE_FILE
   --compose-project NAME default: $COMPOSE_PROJECT
   --home DIR             the manager's home (default: $HOME_DIR)
@@ -51,7 +52,8 @@ plain --project-dir "$PROJECT_DIR"; plain --compose-file "$COMPOSE_FILE"; plain 
 case "$PORT" in ''|*[!0-9]*) die "--port must be a number" ;; esac
 case "$PROJECT_DIR" in /*) ;; *) die "--project-dir must be an absolute path" ;; esac
 case "$HOME_DIR" in /*) ;; *) die "--home must be an absolute path" ;; esac
-[ -f "$PROJECT_DIR/manager/server.js" ] || die "$PROJECT_DIR/manager/server.js is missing"
+[ -f "$MANAGER_DIR/server.js" ] || die "$MANAGER_DIR/server.js is missing"
+[ -d "$PROJECT_DIR" ] || die "$PROJECT_DIR does not exist: pass --project-dir with the ReMoment server checkout"
 if [ -z "$NODE_BIN" ]; then NODE_BIN="$(command -v node || true)"; fi
 [ -n "$NODE_BIN" ] && [ -x "$NODE_BIN" ] || die "node is not installed (version 18 or newer)"
 plain --node "$NODE_BIN"
@@ -64,7 +66,7 @@ PLIST="$AGENT_DIR/$LABEL.plist"
 plain "the LaunchAgents path" "$AGENT_DIR"; plain "the logs path" "$LOG_DIR"
 
 say "ReMoment Manager: installing the launchd agent from $PROJECT_DIR"
-RENDERED="$(sed -e "s|@PROJECT_DIR@|$PROJECT_DIR|g" -e "s|@NODE@|$NODE_BIN|g" -e "s|@COMPOSE_FILE@|$COMPOSE_FILE|g" \
+RENDERED="$(sed -e "s|@MANAGER_DIR@|$MANAGER_DIR|g" -e "s|@PROJECT_DIR@|$PROJECT_DIR|g" -e "s|@NODE@|$NODE_BIN|g" -e "s|@COMPOSE_FILE@|$COMPOSE_FILE|g" \
   -e "s|@COMPOSE_PROJECT@|$COMPOSE_PROJECT|g" -e "s|@HOME_DIR@|$HOME_DIR|g" -e "s|@PORT@|$PORT|g" -e "s|@LOG@|$LOG_DIR/remoment-manager.log|g" \
   "$SCRIPT_DIR/nl.remoment.manager.plist")"
 if command -v plutil >/dev/null 2>&1; then
@@ -106,6 +108,6 @@ fi
 
 say ""
 say "Done. The manager makes its token on first start: $HOME_DIR/token (mode 600), never printed."
-say "  CLI:       REMOMENT_MANAGER_HOME=$HOME_DIR REMOMENT_MANAGER_PORT=$PORT $PROJECT_DIR/manager/bin/remoment-manager status"
+say "  CLI:       REMOMENT_MANAGER_HOME=$HOME_DIR REMOMENT_MANAGER_PORT=$PORT $MANAGER_DIR/bin/remoment-manager status"
 say "  Web page:  http://127.0.0.1:$PORT/"
 say "  Log:       $LOG_DIR/remoment-manager.log"

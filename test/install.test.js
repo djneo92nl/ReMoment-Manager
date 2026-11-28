@@ -71,7 +71,7 @@ test('install into a scratch root: unit, settings, token root-only and never pri
   const unit = read(root, 'etc/systemd/system/remoment-manager.service');
   assert.ok(!/@[A-Z_]+@/.test(unit), 'every placeholder is filled');
   assert.match(unit, /^User=root$/m);
-  assert.match(unit, new RegExp(`^ExecStart=${process.execPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ${path.resolve(installDir, '../..').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/manager/server\\.js$`, 'm'));
+  assert.match(unit, new RegExp(`^ExecStart=${process.execPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ${path.resolve(installDir, '..').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/server\\.js$`, 'm'));
   assert.equal(mode(root, 'etc/systemd/system/remoment-manager.service'), 0o644);
 
   const env = parseEnv(read(root, 'etc/remoment-manager/manager.env'));
@@ -234,7 +234,7 @@ test('macOS: the plist is rendered and valid, install is idempotent, uninstall r
   assert.ok(!/@[A-Z_]+@/.test(text), 'every placeholder is filled');
   assert.match(text, /<key>REMOMENT_MANAGER_PORT<\/key><string>9200<\/string>/);
   assert.match(text, /<key>REMOMENT_MANAGER_BIND<\/key><string>127\.0\.0\.1<\/string>/);
-  assert.ok(text.includes(`<string>${path.resolve(installDir, '../..')}/manager/server.js</string>`));
+  assert.ok(text.includes(`<string>${path.resolve(installDir, '..')}/server.js</string>`));
   try { execFileSync('plutil', ['-lint', plist]); } catch (e) { if (e.code !== 'ENOENT') throw e; } // only where plutil exists
 
   assert.match(mac('install-macos.sh', ['--node', process.execPath, '--port', '9200']).out, /unchanged/);

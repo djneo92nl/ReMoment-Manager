@@ -5,7 +5,7 @@
 # Design: docs/architecture/manager.md
 [Unit]
 Description=ReMoment Manager
-Documentation=file://@PROJECT_DIR@/docs/architecture/manager.md
+Documentation=https://github.com/djneo92nl/ReMoment-Manager
 After=docker.service network.target
 Wants=docker.service
 
@@ -13,7 +13,7 @@ Wants=docker.service
 User=@USER@
 EnvironmentFile=/etc/remoment-manager/manager.env
 EnvironmentFile=-/etc/remoment-manager/local.env
-ExecStart=@NODE@ @PROJECT_DIR@/manager/server.js
+ExecStart=@NODE@ @MANAGER_DIR@/server.js
 Restart=always
 RestartSec=3
 NoNewPrivileges=true

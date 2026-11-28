@@ -3,14 +3,15 @@
 # only when its content changed, never replaces an existing token, and restarts the service only when something changed.
 # Nothing is ever printed that is secret: the token stays in its file.
 #
-#   sudo manager/install/install-linux.sh [options]      (see --help)
+#   sudo install/install-linux.sh [options]      (see --help)
 #
 # Design and the API: docs/architecture/manager.md. Everything here is unverified on a real host: it was only run into a
-# scratch directory (DESTDIR) by manager/test/install.test.js, with systemctl and chown never called.
+# scratch directory (DESTDIR) by test/install.test.js, with systemctl and chown never called.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+MANAGER_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="$(cd "$MANAGER_DIR/.." && pwd)"
 COMPOSE_FILE="docker-compose.prod.yml"
 COMPOSE_PROJECT="remoment"
 MANAGER_HOME="/var/lib/remoment-manager"
@@ -28,7 +29,7 @@ usage() {
   cat <<USAGE
 Usage: sudo $0 [options]
 
-  --project-dir DIR      the ReMoment checkout (default: $PROJECT_DIR)
+  --project-dir DIR      the ReMoment server checkout the manager controls (default: $PROJECT_DIR, the folder above this repo)
   --compose-file FILE    compose file inside it (default: $COMPOSE_FILE)
   --compose-project NAME compose project name (default: $COMPOSE_PROJECT)
   --home DIR             the manager's home: token, audit log, state (default: $MANAGER_HOME)
@@ -110,7 +111,8 @@ write_file() {
 
 # --- Checks -------------------------------------------------------------------------------------------------------
 say "ReMoment Manager: installing from $PROJECT_DIR"
-[ -f "$PROJECT_DIR/manager/server.js" ] || die "$PROJECT_DIR/manager/server.js is missing: is this a ReMoment checkout?"
+[ -f "$MANAGER_DIR/server.js" ] || die "$MANAGER_DIR/server.js is missing: is this a ReMoment checkout?"
+[ -d "$PROJECT_DIR" ] || die "$PROJECT_DIR does not exist: pass --project-dir with the ReMoment server checkout"
 [ -f "$PROJECT_DIR/$COMPOSE_FILE" ] || note "warning: $PROJECT_DIR/$COMPOSE_FILE does not exist yet; the manager needs it before it can show containers"
 if [ -z "$NODE_BIN" ]; then NODE_BIN="$(command -v node || true)"; fi
 [ -n "$NODE_BIN" ] && [ -x "$NODE_BIN" ] || die "node is not installed (version 18 or newer; apt install nodejs)"
@@ -120,7 +122,7 @@ NODE_MAJOR="$("$NODE_BIN" -p 'process.versions.node.split(".")[0]')"
 
 if [ -z "$DESTDIR" ] && [ "$DRY_RUN" = 0 ]; then
   [ "$(id -u)" = 0 ] || die "run as root (sudo): the installer writes /etc and /var/lib and manages a service"
-  command -v systemctl >/dev/null 2>&1 || die "this host has no systemd. The manager can still be started by hand: node $PROJECT_DIR/manager/server.js (see manager/install/README.md)"
+  command -v systemctl >/dev/null 2>&1 || die "this host has no systemd. The manager can still be started by hand: node $MANAGER_DIR/server.js (see README.md)"
   command -v docker >/dev/null 2>&1 || note "warning: docker is not installed; the manager shows no containers until it is"
   if [ "$RUN_USER" != root ]; then
     id "$RUN_USER" >/dev/null 2>&1 || die "user $RUN_USER does not exist"
@@ -165,7 +167,7 @@ fi
 # --- Settings files and the unit ----------------------------------------------------------------------------------
 say "Settings and service unit"
 {
-  echo "# Written by manager/install/install-linux.sh: replaced on every run. Put your own settings in local.env."
+  echo "# Written by install/install-linux.sh: replaced on every run. Put your own settings in local.env."
   echo "REMOMENT_PROJECT_DIR=$PROJECT_DIR"
   echo "REMOMENT_COMPOSE_FILE=$COMPOSE_FILE"
   echo "REMOMENT_COMPOSE_PROJECT=$COMPOSE_PROJECT"
@@ -190,7 +192,7 @@ else
   note "kept: /etc/remoment-manager/local.env"
 fi
 
-sed -e "s|@PROJECT_DIR@|$PROJECT_DIR|g" -e "s|@NODE@|$NODE_BIN|g" -e "s|@USER@|$RUN_USER|g" "$SCRIPT_DIR/remoment-manager.service" \
+sed -e "s|@MANAGER_DIR@|$MANAGER_DIR|g" -e "s|@PROJECT_DIR@|$PROJECT_DIR|g" -e "s|@NODE@|$NODE_BIN|g" -e "s|@USER@|$RUN_USER|g" "$SCRIPT_DIR/remoment-manager.service" \
   | write_file /etc/systemd/system/remoment-manager.service 644
 UNIT_CHANGED=$LAST_WRITE
 
@@ -199,11 +201,11 @@ if [ "$DRY_RUN" = 1 ]; then
   note "would link /usr/local/bin/remoment-manager"
 else
   mkdir -p "$(dest /usr/local/bin)"
-  ln -sf "$PROJECT_DIR/manager/bin/remoment-manager" "$(dest /usr/local/bin/remoment-manager)"
+  ln -sf "$MANAGER_DIR/bin/remoment-manager" "$(dest /usr/local/bin/remoment-manager)"
   note "linked: /usr/local/bin/remoment-manager"
 fi
 {
-  echo "# Written by manager/install/install-linux.sh"
+  echo "# Written by install/install-linux.sh"
   echo "export REMOMENT_MANAGER_HOME=$MANAGER_HOME"
   echo "export REMOMENT_MANAGER_PORT=$PORT"
 } | write_file /etc/profile.d/remoment-manager.sh 644
